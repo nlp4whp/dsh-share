@@ -21,6 +21,7 @@ DSH 对话分享插件，分享单轮或多轮对话，可导出为图片或 Mar
 - 可复制图片、下载 PNG 或 Markdown
 - 下载文件使用 `dsh-对话标题` 命名；多张图片添加 `-01`、`-02` 等页码。标题中的非法字符会被清理，过长标题截短，无标题时使用日期时间。
 - 选择模式下使用“下载”旁的格式菜单选择 Markdown 或 HTML，再点击下载；“生成分享图片”独立保留。HTML 采用轻量会话布局、用户气泡及官方 Markdown 核心排版规则，保留可用的主题配色快照；文字、代码和表格可离线阅读，图片及表情尽量内嵌，无法内嵌的资源显示占位提示。不包含宿主脚本、交互控件或内部标识；SVG 等非栅格图片不内嵌。
+- 选择模式下点击“复制路径”旁的格式菜单选择 JSONL 或 Markdown，点击后由 DSH Host 保存到 `~/.dsh/share`（每次保存时清理超过保留期的旧文件，默认保留 7 天）并复制文件绝对路径，可直接粘贴给其他本地 agent。JSONL 首行是元数据（标题、导出时间、来源、问答组数），之后每条消息一行 `{type, role, content}`，正文与 Markdown 导出一致。插件配置支持 `directory`（保存目录，默认 `~/.dsh/share`）、`maxBytes`（单次写入上限，默认 16 MiB）和 `retentionDays`（保留天数，默认 7，设为 0 不清理）。
 - 保留 Markdown、代码块、表格、图片和工具调用摘要
 - 可调整图片宽度和字号，长图支持滚动预览
 - 按完整问答顺序分页：当前页不足 4096 CSS 像素时继续加入下一整组，达到或超过目标后再换页。支持翻页预览、复制和下载当前页；“下载全部”一次保存包含所有分页 PNG 的 ZIP，包内图片按页码命名，图片总大小上限为 512 MiB。末尾仅含一组且低于 1024 CSS 像素的短页并入前页，总共只选一组时保留单页。页面允许超过目标高度，不裁切内容
@@ -53,6 +54,20 @@ dsh plugin --profile web add /absolute/path/to/dsh-share
 
 修改源码后，先运行 `corepack pnpm build`，再使用 `dsh plugin --profile web add --force /absolute/path/to/dsh-share` 刷新插件。
 
+## 配置
+
+保存目录和单次写入上限写在 profile 的 `cordis.patch.yml` 中：
+
+```yaml
+- id: dsh-share
+  config:
+    directory: ~/Documents/dsh-share
+    maxBytes: 16777216
+    retentionDays: 7
+```
+
+`directory` 默认 `~/.dsh/share`，支持 `~`；`maxBytes` 默认 16 MiB；`retentionDays` 默认 7，设为 0 时不自动清理。清理只在保存成功后执行，只处理 `dsh-<标题>-<时间>.jsonl/md` 形式的文件，不会删除目录里的其他内容。
+
 ## 开发
 
 项目不依赖本机 DSH checkout 即可安装依赖、运行测试和构建：
@@ -81,6 +96,7 @@ corepack pnpm verify
 ## 已知限制
 
 - 复制图片需要浏览器授予剪贴板权限，权限不足时仍可下载图片。
+- 复制路径依赖 DSH 的 Web Host（`webServer` 与 `connection` 服务）写本机文件；Host 不可用时按钮会提示连接失败。复制后的路径只对同一台机器上的应用有效。
 - 无法读取的远程资源会以透明占位跳过。
 - 只能选择页面已经加载的完整问答；需要更早内容时，请先向上滚动加载。
 

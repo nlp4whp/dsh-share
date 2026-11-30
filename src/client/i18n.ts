@@ -37,6 +37,17 @@ export interface Translation {
   htmlExportFailed: string
   htmlMissingImages: string
   downloadMarkdownCompact: string
+  copyPath: string
+  copyPathCompact: string
+  linkFormat: string
+  linkHint: string
+  linkSaving: string
+  linkCopied: string
+  linkSaved: string
+  linkFailed: string
+  linkTooLarge: string
+  linkUnavailable: string
+  linkEmpty: string
   copied: string
   copyUnsupported: string
   copyFailed: string
@@ -94,6 +105,17 @@ export function t(locale: ShareLocale): Translation {
       htmlExportFailed: 'HTML 生成失败，请重试。',
       htmlMissingImages: '部分图片无法内嵌，已在 HTML 中标记。',
       downloadMarkdownCompact: '下载MD',
+      copyPath: '复制路径',
+      copyPathCompact: '路径',
+      linkFormat: '文件格式',
+      linkHint: '保存为本地文件并复制绝对路径，可直接分享给其他本地 agent',
+      linkSaving: '正在保存…',
+      linkCopied: '已复制路径',
+      linkSaved: '已保存，但复制失败，请手动复制状态栏中的路径',
+      linkFailed: '保存失败，请重试。',
+      linkTooLarge: '内容过大，未保存。请减少选择后重试。',
+      linkUnavailable: '无法连接 DSH Host，未保存。',
+      linkEmpty: '所选对话没有可导出的内容。',
       copied: '图片已复制',
       copyUnsupported: '当前浏览器不支持复制图片，请下载 PNG。',
       copyFailed: '复制失败，请下载 PNG。',
@@ -146,6 +168,17 @@ export function t(locale: ShareLocale): Translation {
     htmlExportFailed: 'Could not generate HTML. Please try again.',
     htmlMissingImages: 'Some images could not be embedded and are marked in the HTML.',
     downloadMarkdownCompact: 'Markdown',
+    copyPath: 'Copy path',
+    copyPathCompact: 'Path',
+    linkFormat: 'File format',
+    linkHint: 'Save a local file and copy its absolute path to share with other local agents',
+    linkSaving: 'Saving…',
+    linkCopied: 'Copied path',
+    linkSaved: 'Saved, but copying failed. Copy the path shown above manually.',
+    linkFailed: 'Could not save the file. Please try again.',
+    linkTooLarge: 'The conversation is too large to save. Reduce the selection and retry.',
+    linkUnavailable: 'Could not reach the DSH Host; nothing was saved.',
+    linkEmpty: 'The selected conversation has no content to export.',
     copied: 'Image copied',
     copyUnsupported: 'Image clipboard is unavailable. Please download the PNG.',
     copyFailed: 'Could not copy the image. Please download the PNG.',

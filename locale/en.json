@@ -1,5 +1,5 @@
 {
   "meta": {
-    "description": "Share DSH Q&As or selected conversation groups as PNG or Markdown."
+    "description": "Share DSH Q&As or selected conversation groups as PNG, Markdown, or HTML, or save them as local JSONL/Markdown files and copy the path."
   }
 }

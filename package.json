@@ -1,7 +1,7 @@
 {
   "name": "dsh-share",
   "version": "0.5.0",
-  "description": "Share DSH Q&As or selected conversation groups as PNG or Markdown.",
+  "description": "Share DSH Q&As or selected conversation groups as PNG or Markdown, or save them as local files and copy the path.",
   "author": "hellodigua",
   "keywords": [
     "deepseek-harness",

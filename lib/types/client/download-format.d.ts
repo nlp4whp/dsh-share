@@ -1,14 +1,10 @@
 import { type ShareLocale } from './i18n.ts';
+import type { LinkFormat } from './settings.ts';
 export type DownloadFormat = 'markdown' | 'html';
-interface FormatProps {
-    locale: ShareLocale;
-    disabled: boolean;
-    onChange(format: DownloadFormat): void;
-}
-/** 在独立节点挂载宿主React菜单，仅在输入变化时更新，避免观察器回环。 */
-export declare function mountDownloadFormat(element: HTMLElement, onChange: FormatProps['onChange']): {
-    update(locale: ShareLocale, disabled: boolean): void;
+export interface FormatMenuHandle {
     dispose(): void;
-};
-export {};
+    update(locale: ShareLocale, disabled: boolean): void;
+}
+export declare function mountDownloadFormat(element: HTMLElement, onChange: (format: DownloadFormat) => void, initial?: DownloadFormat): FormatMenuHandle;
+export declare function mountLinkFormat(element: HTMLElement, onChange: (format: LinkFormat) => void, initial?: LinkFormat): FormatMenuHandle;
 //# sourceMappingURL=download-format.d.ts.map

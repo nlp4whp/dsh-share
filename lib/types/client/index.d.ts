@@ -21,6 +21,7 @@ export declare function ShareAction({ sessionId, shareRuntime, useShareLocale, u
 export declare function ShareConversationAction({ sessionId, shareRuntime, useShareLocale, useShareSelection, useSessions, }: ShareConversationActionProps): ReactElement;
 export declare function apply(ctx: Context): void;
 export { createShareCard } from './card.ts';
+export { createShareJsonl } from './jsonl.ts';
 export { createShareMarkdown } from './markdown.ts';
 export { findTurnContent, findTurnContentFromAction } from './dom.ts';
 export { renderShareImage, type ImageRenderer } from './preview-dialog.ts';

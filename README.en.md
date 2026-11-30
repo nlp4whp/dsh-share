@@ -21,6 +21,7 @@ Adjust the image width, font size, and process visibility before downloading or 
 - Supports image copy, PNG download, and Markdown download
 - Downloads use `dsh-conversation title`, with `-01`, `-02`, etc. for multiple images. Invalid filename characters are sanitized, long titles are shortened, and a timestamp is used when no title is available.
 - In selection mode, choose Markdown or HTML from the format menu next to Download, then download the selected format. Create image remains a separate action. HTML uses a lightweight conversation layout, user bubbles, and core official Markdown styling, preserving available theme color snapshots. Text, code, and tables work offline; images and emoji are embedded where possible, with placeholders for unavailable images. Host scripts, interactive controls, and internal identifiers are excluded. Non-raster images such as SVG are not embedded.
+- In selection mode, choose JSONL or Markdown from the format menu next to Copy path. The DSH Host writes the file to `~/.dsh/share` (each save prunes exports past the retention period, 7 days by default) and the absolute path is copied, ready to paste into another local agent. JSONL starts with one metadata line (title, export time, source, Q&A group count), followed by one `{type, role, content}` message per line whose content matches the Markdown export. The plugin config accepts `directory` (save directory, default `~/.dsh/share`), `maxBytes` (per-write limit, default 16 MiB), and `retentionDays` (retention period, default 7; 0 keeps files).
 - Packs complete Q&A groups in order into PNGs: while the current page is below 4096 CSS pixels, it accepts the next complete group; a new page starts once the target is reached or exceeded. Supports per-page preview, copy, and download. “Download all” saves one ZIP containing every numbered PNG, with a 512 MiB limit on total image size. A final page containing just one group and measuring less than 1024 CSS pixels is merged into the previous page. Selecting only one group keeps a single page. Pages may exceed the target height without cropping content.
 - Exports at 2× resolution by default, trying 1× or 0.5× for oversized images or failed renders while keeping the full content. If generation still fails, an error suggests reducing the font size or content, or exporting Markdown.
 - Preserves Markdown, code blocks, tables, images, and tool call summaries
@@ -52,6 +53,20 @@ dsh plugin --profile web add /absolute/path/to/dsh-share
 ```
 
 After changing the source, run `corepack pnpm build`, then refresh the plugin with `dsh plugin --profile web add --force /absolute/path/to/dsh-share`.
+
+## Configuration
+
+Set the save directory and per-write limit in the profile's `cordis.patch.yml`:
+
+```yaml
+- id: dsh-share
+  config:
+    directory: ~/Documents/dsh-share
+    maxBytes: 16777216
+    retentionDays: 7
+```
+
+`directory` defaults to `~/.dsh/share` and accepts `~`; `maxBytes` defaults to 16 MiB; `retentionDays` defaults to 7, and 0 disables pruning. Pruning runs only after a successful save and only removes files named `dsh-<title>-<timestamp>.jsonl/md`, leaving other directory contents untouched.
 
 ## Development
 

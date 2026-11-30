@@ -13,4 +13,7 @@ export declare function loadShareSettings(storage?: Storage): ShareSettings;
 export declare function saveShareSettings(storage: Storage | undefined, settings: ShareSettings): void;
 export declare function loadDirectSingleTurn(storage?: Storage): boolean;
 export declare function saveDirectSingleTurn(storage: Storage | undefined, enabled: boolean): void;
+export type LinkFormat = 'jsonl' | 'markdown';
+export declare function loadLinkFormat(storage?: Storage): LinkFormat;
+export declare function saveLinkFormat(storage: Storage | undefined, format: LinkFormat): void;
 //# sourceMappingURL=settings.d.ts.map

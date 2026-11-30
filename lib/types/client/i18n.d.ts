@@ -33,6 +33,17 @@ export interface Translation {
     htmlExportFailed: string;
     htmlMissingImages: string;
     downloadMarkdownCompact: string;
+    copyPath: string;
+    copyPathCompact: string;
+    linkFormat: string;
+    linkHint: string;
+    linkSaving: string;
+    linkCopied: string;
+    linkSaved: string;
+    linkFailed: string;
+    linkTooLarge: string;
+    linkUnavailable: string;
+    linkEmpty: string;
     copied: string;
     copyUnsupported: string;
     copyFailed: string;

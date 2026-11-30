@@ -131,6 +131,7 @@ export function apply(ctx: Context): void {
 }
 
 export { createShareCard } from './card.ts'
+export { createShareJsonl } from './jsonl.ts'
 export { createShareMarkdown } from './markdown.ts'
 export { findTurnContent, findTurnContentFromAction } from './dom.ts'
 export { renderShareImage, type ImageRenderer } from './preview-dialog.ts'

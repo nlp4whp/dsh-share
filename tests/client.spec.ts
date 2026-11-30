@@ -145,6 +145,7 @@ afterEach(() => {
   document.head.innerHTML = ''
   window.localStorage.clear()
   vi.restoreAllMocks()
+  vi.unstubAllGlobals()
 })
 
 describe('分享按钮运行时', () => {
@@ -264,7 +265,7 @@ describe('分享按钮运行时', () => {
     expect(styleText).toContain('[data-dsh-share-turn-select]')
     expect(styleText).toContain('[data-dsh-share-selection-footer]')
     expect(styleText).toContain('height: 66px')
-    expect(styleText).toContain('height: 108px')
+    expect(styleText).toContain('height: 144px')
     expect(styleText).toContain('grid-template-columns: minmax(0, 1fr) minmax(0, 2.4fr) minmax(0, 1.3fr)')
     expect(styleText).not.toContain('[data-dsh-share-select]')
 
@@ -339,6 +340,87 @@ describe('分享按钮运行时', () => {
     expect(disposeLocale).toHaveBeenCalledOnce()
     runtime.dispose()
     expect(disposeLocale).toHaveBeenCalledOnce()
+  })
+
+  it('复制路径把所选会话保存为 JSONL，复制 Host 返回的绝对路径并记住格式', async () => {
+    const fixture = createConversation()
+    addTurn(fixture, 'one', 1)
+    const path = '/Users/me/.dsh/share/dsh-测试对话-20261130-170509.jsonl'
+    const fetchMock = vi.fn(async () => ({
+      ok: true,
+      status: 200,
+      json: async () => ({ path, bytes: 42 }),
+    }))
+    vi.stubGlobal('fetch', fetchMock)
+    const writeText = vi.fn(async () => undefined)
+    Object.defineProperty(navigator, 'clipboard', { configurable: true, value: { writeText } })
+
+    const runtime = createShareRuntime(document)
+    clickHeaderShare(runtime, fixture.source)
+    const footer = fixture.scroll.querySelector('[data-dsh-share-selection-footer]') as HTMLElement
+    const copyPath = footer.querySelector<HTMLButtonElement>('[data-dsh-share-selection-share]')!
+    expect(copyPath.textContent).toContain('复制路径')
+    expect(copyPath.title).toContain('绝对路径')
+
+    copyPath.click()
+    await vi.waitFor(() => expect(writeText).toHaveBeenCalledWith(path))
+
+    expect(fetchMock).toHaveBeenCalledWith('/dsh-share/save', expect.objectContaining({ method: 'POST' }))
+    const request = JSON.parse(String(fetchMock.mock.calls[0]![1]!.body)) as {
+      content: string
+      format: string
+      title: string
+    }
+    expect(request.format).toBe('jsonl')
+    expect(request.title).toBe('测试对话')
+    const lines = request.content.trimEnd().split('\n').map(line => JSON.parse(line))
+    expect(lines[0]).toMatchObject({ type: 'meta', source: 'dsh-share', title: '测试对话' })
+    expect(lines.slice(1).map((line: { role: string }) => line.role)).toEqual(['user', 'assistant'])
+    const status = footer.querySelector<HTMLElement>('[data-dsh-share-link-status]')!
+    expect(status.textContent).toBe(`已复制路径 ${path}`)
+    expect(status.title).toBe(path)
+
+    runtime.cancelSelection('session-1')
+    runtime.dispose()
+  })
+
+  it('可在 JSONL 与 Markdown 之间切换路径格式，失败时给出对应提示', async () => {
+    const fixture = createConversation()
+    addTurn(fixture, 'one', 1)
+    const fetchMock = vi.fn(async () => ({
+      ok: false,
+      status: 413,
+      json: async () => ({ code: 'payload-too-large' }),
+    }))
+    vi.stubGlobal('fetch', fetchMock)
+
+    const runtime = createShareRuntime(document)
+    clickHeaderShare(runtime, fixture.source)
+    const footer = fixture.scroll.querySelector('[data-dsh-share-selection-footer]') as HTMLElement
+    const linkGroup = footer.querySelector<HTMLElement>('[data-dsh-share-link-group]')!
+    await vi.waitFor(() => expect(linkGroup.querySelector('[data-dsh-share-format-trigger]')).not.toBeNull())
+    const trigger = linkGroup.querySelector<HTMLButtonElement>('[data-dsh-share-format-trigger]')!
+    expect(trigger.textContent).toBe('JSONL')
+    trigger.click()
+    await vi.waitFor(() => expect(linkGroup.querySelector('[role="menu"]')).not.toBeNull())
+    const markdown = [...linkGroup.querySelectorAll<HTMLButtonElement>('[role="menuitem"]')]
+      .find(item => item.textContent === 'Markdown')!
+    markdown.click()
+    await vi.waitFor(() => expect(trigger.textContent).toBe('Markdown'))
+    expect(window.localStorage.getItem('dsh-share.link-format')).toBe('markdown')
+
+    footer.querySelector<HTMLButtonElement>('[data-dsh-share-selection-share]')!.click()
+    await vi.waitFor(() => expect(fetchMock).toHaveBeenCalled())
+    const request = JSON.parse(String(fetchMock.mock.calls[0]![1]!.body)) as { content: string, format: string }
+    expect(request.format).toBe('markdown')
+    expect(request.content).toContain('# 对话分享')
+
+    await vi.waitFor(() => expect(
+      footer.querySelector<HTMLElement>('[data-dsh-share-link-status]')?.textContent,
+    ).toBe('内容过大，未保存。请减少选择后重试。'))
+
+    runtime.cancelSelection('session-1')
+    runtime.dispose()
   })
 
   it('运行时重复释放不会报错', () => {
@@ -428,7 +510,9 @@ describe('分享按钮运行时', () => {
     expect(markdown?.ariaLabel).toBe('下载')
     expect(markdown?.querySelector('[data-dsh-share-label="wide"]')?.textContent).toBe('下载')
     expect(markdown?.querySelector('[data-dsh-share-label="compact"]')?.textContent).toBe('下载')
-    expect(markdown?.parentElement?.nextElementSibling).toBe(create)
+    const link = footer.querySelector<HTMLButtonElement>('[data-dsh-share-selection-share]')
+    expect(markdown?.parentElement?.nextElementSibling).toBe(link?.parentElement)
+    expect(link?.parentElement?.nextElementSibling).toBe(create)
     expect(create?.ariaLabel).toBe('生成分享图片')
     expect(create?.querySelector('[data-dsh-share-label="wide"]')?.textContent).toBe('生成分享图片')
     expect(create?.querySelector('[data-dsh-share-label="compact"]')?.textContent).toBe('生成图片')

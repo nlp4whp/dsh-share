@@ -12,8 +12,9 @@ import {
 } from './dom.ts'
 import { getDocumentLocale, t, type ShareLocale } from './i18n.ts'
 import { createShareMarkdown } from './markdown.ts'
+import { createShareJsonl } from './jsonl.ts'
 import { createShareHtml } from './html.ts'
-import { mountDownloadFormat, type DownloadFormat } from './download-format.ts'
+import { mountDownloadFormat, mountLinkFormat, type DownloadFormat } from './download-format.ts'
 import {
   PreviewDialog,
   downloadMarkdownFile,
@@ -21,7 +22,14 @@ import {
   renderShareImage,
   type ImageRenderer,
 } from './preview-dialog.ts'
-import { loadDirectSingleTurn, type ShareSettings } from './settings.ts'
+import {
+  loadDirectSingleTurn,
+  loadLinkFormat,
+  saveLinkFormat,
+  type LinkFormat,
+  type ShareSettings,
+} from './settings.ts'
+import { copyText, saveShareFile, ShareLinkError } from './share-link.ts'
 import { STYLE_ID, STYLE_TEXT } from './styles.ts'
 
 export interface InstallOptions {
@@ -60,6 +68,7 @@ interface SessionSelection extends ObservableSnapshot<ShareSelectionSnapshot> {
   contentClickHandler?: EventListener
   footer?: HTMLElement
   downloadFormat?: ReturnType<typeof mountDownloadFormat>
+  linkFormat?: ReturnType<typeof mountLinkFormat>
   listeners: Set<() => void>
   observer?: MutationObserver
   refreshScheduled: boolean
@@ -116,6 +125,14 @@ function mutationNeedsSelectionRefresh(record: MutationRecord): boolean {
   if (isSelectionOwnedNode(record.target)) return false
   const changedNodes = [...record.addedNodes, ...record.removedNodes]
   return changedNodes.length === 0 || changedNodes.some(node => !isSelectionOwnedNode(node))
+}
+
+function localStorageOf(document: Document): Storage | undefined {
+  try {
+    return document.defaultView?.localStorage
+  } catch {
+    return undefined
+  }
 }
 
 function makeButton(document: Document, dataName: string): HTMLButtonElement {
@@ -231,6 +248,7 @@ export function createShareRuntime(document: Document, options: InstallOptions =
       const count = controller.footer.querySelector<HTMLElement>('[data-dsh-share-selection-count]')
       const cancel = controller.footer.querySelector<HTMLButtonElement>('[data-dsh-share-selection-cancel]')
       const download = controller.footer.querySelector<HTMLButtonElement>('[data-dsh-share-selection-download]')
+      const link = controller.footer.querySelector<HTMLButtonElement>('[data-dsh-share-selection-share]')
       const create = controller.footer.querySelector<HTMLButtonElement>('[data-dsh-share-selection-create]')
       if (all) {
         all.setAttribute('aria-checked', String(controller.snapshot.allSelected))
@@ -242,14 +260,21 @@ export function createShareRuntime(document: Document, options: InstallOptions =
       if (count && count.textContent !== nextCount) count.textContent = nextCount
       if (cancel && cancel.textContent !== strings.cancelSelection) cancel.textContent = strings.cancelSelection
       if (download) updateResponsiveLabel(download, strings.downloadFile, strings.downloadFile)
+      if (link) {
+        updateResponsiveLabel(link, strings.copyPath, strings.copyPathCompact)
+        if (link.title !== strings.linkHint) link.title = strings.linkHint
+      }
       if (create) {
         updateResponsiveLabel(create, strings.createSelection, strings.createSelectionCompact)
       }
+      const empty = controller.selected.size === 0
       if (download) {
-        download.disabled = controller.selected.size === 0 || download.dataset.busy === 'true'
+        download.disabled = empty || download.dataset.busy === 'true'
         controller.downloadFormat?.update(currentLocale(), download.disabled)
       }
-      if (create) create.disabled = controller.selected.size === 0
+      if (link) link.disabled = empty || link.dataset.busy === 'true'
+      controller.linkFormat?.update(currentLocale(), empty || link?.dataset.busy === 'true')
+      if (create) create.disabled = empty
     }
   }
 
@@ -290,6 +315,8 @@ export function createShareRuntime(document: Document, options: InstallOptions =
     controller.resizeObserver = undefined
     controller.downloadFormat?.dispose()
     controller.downloadFormat = undefined
+    controller.linkFormat?.dispose()
+    controller.linkFormat = undefined
     controller.footer?.remove()
     controller.footer = undefined
     if (scroll) {
@@ -533,9 +560,27 @@ export function createShareRuntime(document: Document, options: InstallOptions =
     controller.downloadFormat = mountDownloadFormat(formatMount, value => { format = value })
     controller.downloadFormat.update(currentLocale(), controller.selected.size === 0)
     downloadGroup.append(download, formatMount)
+
+    const linkGroup = document.createElement('div')
+    linkGroup.dataset.dshShareLinkGroup = ''
+    const link = makeButton(document, 'dshShareSelectionShare')
+    appendResponsiveLabel(document, link, strings.copyPath, strings.copyPathCompact)
+    link.title = strings.linkHint
+    const linkFormatMount = document.createElement('span')
+    let linkFormat: LinkFormat = loadLinkFormat(localStorageOf(document))
+    controller.linkFormat = mountLinkFormat(linkFormatMount, value => {
+      linkFormat = value
+      saveLinkFormat(localStorageOf(document), value)
+    }, linkFormat)
+    controller.linkFormat.update(currentLocale(), controller.selected.size === 0)
+    linkGroup.append(link, linkFormatMount)
+
     const htmlStatus = document.createElement('span')
     htmlStatus.role = 'status'
     htmlStatus.dataset.dshShareHtmlStatus = ''
+    const linkStatus = document.createElement('span')
+    linkStatus.role = 'status'
+    linkStatus.dataset.dshShareLinkStatus = ''
     download.addEventListener('click', async () => {
       if (download.dataset.busy === 'true') return
       const messages = selectedTurnsToShareMessages(controller.selected.values())
@@ -545,6 +590,7 @@ export function createShareRuntime(document: Document, options: InstallOptions =
       if (format === 'markdown') {
         downloadMarkdownFile(document, createShareMarkdown(messages, locale, ensureDialog().settings), title)
         htmlStatus.textContent = ''
+        linkStatus.textContent = ''
         return
       }
       download.dataset.busy = 'true'
@@ -564,7 +610,58 @@ export function createShareRuntime(document: Document, options: InstallOptions =
         if (controller.footer === footer) controller.downloadFormat?.update(currentLocale(), download.disabled)
       }
     })
-    inner.append(selectAll, divider, count, cancel, downloadGroup, create, htmlStatus)
+    link.addEventListener('click', async () => {
+      if (link.dataset.busy === 'true') return
+      const messages = selectedTurnsToShareMessages(controller.selected.values())
+      const locale = currentLocale()
+      if (!messages.length) {
+        linkStatus.textContent = t(locale).linkEmpty
+        return
+      }
+      const settings = ensureDialog().settings
+      const title = controller.title
+      const content = linkFormat === 'jsonl'
+        ? createShareJsonl(messages, locale, settings, { title })
+        : createShareMarkdown(messages, locale, settings)
+      linkStatus.title = ''
+      if (!content.trim()) {
+        linkStatus.textContent = t(locale).linkEmpty
+        return
+      }
+
+      link.dataset.busy = 'true'
+      link.disabled = true
+      controller.linkFormat?.update(locale, true)
+      htmlStatus.textContent = ''
+      linkStatus.textContent = t(locale).linkSaving
+      try {
+        const saved = await saveShareFile({ content, format: linkFormat, title })
+        if (!footer.isConnected) return
+        const copied = await copyText(document, saved.path)
+        const stringsAfter = t(currentLocale())
+        linkStatus.textContent = copied
+          ? `${stringsAfter.linkCopied} ${saved.path}`
+          : `${stringsAfter.linkSaved} ${saved.path}`
+        linkStatus.title = saved.path
+      } catch (error) {
+        if (!footer.isConnected) return
+        const reason = error instanceof ShareLinkError ? error.reason : 'write-failed'
+        const stringsAfter = t(currentLocale())
+        linkStatus.textContent = reason === 'payload-too-large'
+          ? stringsAfter.linkTooLarge
+          : reason === 'unreachable'
+            ? stringsAfter.linkUnavailable
+            : stringsAfter.linkFailed
+      } finally {
+        delete link.dataset.busy
+        link.disabled = controller.selected.size === 0
+        if (controller.footer === footer) {
+          controller.linkFormat?.update(currentLocale(), link.disabled)
+        }
+      }
+    })
+
+    inner.append(selectAll, divider, count, cancel, downloadGroup, linkGroup, create, htmlStatus, linkStatus)
     footer.append(inner)
     return footer
   }

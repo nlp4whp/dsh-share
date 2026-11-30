@@ -79,3 +79,25 @@ export function saveDirectSingleTurn(storage: Storage | undefined, enabled: bool
     // localStorage 可能被浏览器策略禁用；设置仍在当前弹窗内有效。
   }
 }
+
+export type LinkFormat = 'jsonl' | 'markdown'
+
+const LINK_FORMAT_STORAGE_KEY = 'dsh-share.link-format'
+
+export function loadLinkFormat(storage?: Storage): LinkFormat {
+  if (!storage) return 'jsonl'
+  try {
+    return storage.getItem(LINK_FORMAT_STORAGE_KEY) === 'markdown' ? 'markdown' : 'jsonl'
+  } catch {
+    return 'jsonl'
+  }
+}
+
+export function saveLinkFormat(storage: Storage | undefined, format: LinkFormat): void {
+  if (!storage) return
+  try {
+    storage.setItem(LINK_FORMAT_STORAGE_KEY, format)
+  } catch {
+    // localStorage 可能被浏览器策略禁用；选择仍在当前选择模式内有效。
+  }
+}
